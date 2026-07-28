@@ -1,0 +1,11 @@
+{
+  "name": "aivoa-demo-recorder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record": "node record-demo.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}

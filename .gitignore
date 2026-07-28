@@ -22,3 +22,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Demo recording output (video + screenshots are large binaries)
+tools/demo/output/

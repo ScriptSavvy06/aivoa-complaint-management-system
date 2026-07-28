@@ -187,7 +187,38 @@ code {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(380px, 0.85fr);
   gap: 18px;
-  align-items: start;
+  /* Stretch rather than start: the form is much taller than the intake panel,
+     and letting the assistant card fill the column turns dead white space into
+     chat area instead. */
+  align-items: stretch;
+}
+
+.assistant-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-card .card-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The chat takes whatever height is left over after the dropzone, the action
+   button and any progress or warning panels have taken what they need. */
+.assistant-card .copilot {
+  flex: 1;
+  min-height: 240px;
+}
+
+.assistant-card .copilot-log {
+  flex: 1;
+  max-height: none;
+}
+
+@media (max-width: 1180px) {
+  .assistant-card .copilot-log {
+    max-height: 340px;
+  }
 }
 
 @media (max-width: 1180px) {

@@ -14,7 +14,23 @@ Built for the AIVOA.AI Round 1 AI Product Engineer assignment.
 
 ---
 
+## Demo
+
+**[▶ Download the 11-minute walkthrough (MP4, 33 MB)](https://github.com/keshavmittal09/aivoa-complaint-management-system/releases/download/v1.0/aivoa-complaint-system-demo.mp4)**
+
+Every implemented feature, demonstrated one at a time. It was recorded by
+driving the real application with Playwright — nothing is mocked, and three
+genuine LangGraph runs happen inside it against the live Groq models and a live
+database. There is no audio; each step is explained by an on-screen caption.
+
+The recorder is in [`tools/demo/`](tools/demo/) and is re-runnable, so the
+walkthrough can be regenerated whenever the UI changes.
+
+---
+
 ## Table of contents
+
+- [Demo](#demo)
 
 - [Stack](#stack)
 - [Quick start](#quick-start)

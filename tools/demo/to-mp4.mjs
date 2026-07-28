@@ -69,7 +69,10 @@ execFileSync(
     // yuv420p + even dimensions: without both, QuickTime and Windows Media
     // Player refuse the file even though ffmpeg wrote it happily.
     '-c:v', 'libx264',
-    '-preset', 'slow',
+    // 'medium' rather than 'slow': this is screen content -- large flat areas
+    // and sharp text -- where the extra motion search 'slow' pays for buys
+    // almost nothing, but roughly doubles a 14-minute encode.
+    '-preset', 'medium',
     '-crf', '23',
     '-pix_fmt', 'yuv420p',
     '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',

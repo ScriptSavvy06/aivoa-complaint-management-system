@@ -1,0 +1,67 @@
+================================================================================
+                   CUSTOMER PRODUCT QUALITY COMPLAINT FORM
+                          (to be completed by customer)
+================================================================================
+
+Received via         : Customer Portal submission
+Date of submission   : 18 July 2026
+
+--------------------------------------------------------------------------------
+SECTION A - COMPLAINANT
+--------------------------------------------------------------------------------
+Company              : Baltic Formulations OU
+Contact person       : Dr. Kristjan Saar, Head of Incoming Quality Control
+Address              : Tehnika 42, Tallinn 10149, Estonia
+Email                : k.saar@balticform.ee
+Telephone            : +372 622 4417
+
+--------------------------------------------------------------------------------
+SECTION B - MATERIAL DETAILS
+--------------------------------------------------------------------------------
+Material             : Amoxicillin Trihydrate API (compacted)
+Grade / Specification: Ph. Eur. 11th Edition
+Batch / Lot number   : AMX-2601-044
+Date of manufacture  : 06/01/2026
+Retest / Expiry date : 05/01/2028
+Quantity received    : 200 kg (8 fibre drums x 25 kg)
+Quantity affected    : 75 kg (3 drums)
+Purchase order       : BF-PO-2026-0338
+CoA reference        : QC/AMX/2601/044
+
+--------------------------------------------------------------------------------
+SECTION C - NATURE OF COMPLAINT
+--------------------------------------------------------------------------------
+Category (customer's view): Out of Specification
+
+Description:
+
+On incoming testing performed 16 July 2026, water content by Karl Fischer
+titration was determined as 14.8% w/w against the Ph. Eur. limit of 11.5% to
+14.5% w/w. The determination was repeated in duplicate on a fresh sample drawn
+from a second drum and returned 14.6% w/w and 14.9% w/w respectively, both
+above specification.
+
+Three of the eight drums (drum numbers 3, 5 and 6) were found to have the inner
+LDPE liner untwisted and the tie loose on opening. The remaining five drums had
+intact liner closures and gave a water content of 13.9% w/w, which is within
+specification.
+
+The Certificate of Analysis supplied with the consignment reports 13.2% w/w at
+release.
+
+Consignment was shipped by sea and cleared customs at Muuga Harbour on 09 July
+2026. Ambient temperature logger data for the container is available on request.
+
+--------------------------------------------------------------------------------
+SECTION D - ACTIONS TAKEN BY CUSTOMER
+--------------------------------------------------------------------------------
+All eight drums have been placed under quarantine in our rejected materials
+cage. The material has not been dispensed into manufacturing. No finished
+product is affected.
+
+We request an investigation report within 30 calendar days per our Quality
+Agreement, clause 7.3, and a decision on the disposition of the affected 75 kg.
+
+--------------------------------------------------------------------------------
+Signature            : K. Saar (electronically submitted)
+================================================================================

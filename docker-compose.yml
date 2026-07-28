@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: aivoa-qms-db
+    environment:
+      POSTGRES_USER: aivoa
+      POSTGRES_PASSWORD: aivoa
+      POSTGRES_DB: aivoa_qms
+    ports:
+      # Host 5433 on purpose: developer machines frequently already run a local
+      # PostgreSQL on 5432, and a silent bind clash there is very hard to debug.
+      - "5433:5432"
+    volumes:
+      - aivoa_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aivoa -d aivoa_qms"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  aivoa_pgdata:

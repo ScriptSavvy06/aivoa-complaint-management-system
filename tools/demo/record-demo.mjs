@@ -92,12 +92,6 @@ async function installOverlay(page) {
   await page.evaluate(() => {
     if (document.getElementById('demo-caption-root')) return;
 
-    const badge = document.createElement('div');
-    badge.id = 'demo-badge';
-    badge.innerHTML =
-      '<span class="rec"></span><span>AIVOA QMS · Customer Complaint Module</span>';
-    document.body.appendChild(badge);
-
     const root = document.createElement('div');
     root.id = 'demo-caption-root';
     root.innerHTML = `
@@ -155,7 +149,20 @@ async function say(page, title, body, { hold = 0, ring = null } = {}) {
     [String(chapter), title, body],
   );
   if (ring) {
-    await page.waitForTimeout(240);
+    // The ring is positioned from getBoundingClientRect, so the element has to
+    // actually be on screen first -- and clear of the caption bar at the
+    // bottom, which is ~110px tall.
+    await page
+      .evaluate((s) => {
+        const el = document.querySelector(s);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < 90 || r.bottom > window.innerHeight - 150) {
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }, ring)
+      .catch(() => {});
+    await page.waitForTimeout(820);
     await page.evaluate((s) => window.__demoRing(s), ring).catch(() => {});
   }
   await page.waitForTimeout(readingMs(`${title} ${body}`) + hold);
@@ -417,7 +424,7 @@ async function main() {
   await say(
     page,
     'The duplicate — a different customer, the same lot',
-    'CMP-2026-0003 matched at 93 percent. Identical batch, same product, same defect category, filed within 30 days, and 65 percent narrative similarity. Two separate customers reporting the same manufacturing lot.',
+    'CMP-2026-0003 came back as a likely duplicate. The card lists exactly why: identical batch and lot, the same product, the same defect category, filed within 30 days, and a high narrative similarity. Two separate customers reporting the same manufacturing lot.',
     { ring: '.dup' },
   );
   await say(

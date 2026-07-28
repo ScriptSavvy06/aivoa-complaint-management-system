@@ -2,35 +2,42 @@
  * Convert the recorded WebM into an MP4 that plays anywhere.
  *
  * Playwright records WebM, which Chrome and Firefox handle but PowerPoint,
- * QuickTime and WhatsApp do not. Playwright already ships an ffmpeg binary for
- * its own recording, so we reuse it rather than asking anyone to install one.
+ * QuickTime and WhatsApp do not.
+ *
+ * Playwright ships its own ffmpeg, but it is built with --disable-everything
+ * and only knows VP8 and WebM -- it cannot produce H.264 at all. So this uses
+ * the full static build from the `ffmpeg-static` package, falling back to a
+ * system ffmpeg if one is on PATH.
  *
  *   node to-mp4.mjs
  */
 
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, 'output');
 
 function findFfmpeg() {
-  const roots = [
-    path.join(os.homedir(), 'AppData', 'Local', 'ms-playwright'),
-    path.join(os.homedir(), '.cache', 'ms-playwright'),
-    path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright'),
-  ];
-  for (const root of roots) {
-    if (!fs.existsSync(root)) continue;
-    for (const dir of fs.readdirSync(root)) {
-      if (!dir.startsWith('ffmpeg-')) continue;
-      for (const name of ['ffmpeg-win64.exe', 'ffmpeg-mac', 'ffmpeg-linux', 'ffmpeg']) {
-        const candidate = path.join(root, dir, name);
-        if (fs.existsSync(candidate)) return candidate;
-      }
+  // ffmpeg-static resolves to a full build with libx264.
+  try {
+    const require = createRequire(import.meta.url);
+    const binary = require('ffmpeg-static');
+    if (binary && fs.existsSync(binary)) return binary;
+  } catch {
+    /* not installed -- fall through */
+  }
+
+  // A system ffmpeg, if the user has one.
+  for (const candidate of ['ffmpeg', 'ffmpeg.exe']) {
+    try {
+      execFileSync(candidate, ['-version'], { stdio: 'ignore' });
+      return candidate;
+    } catch {
+      /* keep looking */
     }
   }
   return null;

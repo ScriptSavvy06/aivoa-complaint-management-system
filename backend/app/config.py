@@ -12,13 +12,28 @@ class Settings(BaseSettings):
 
     groq_api_key: str = ""
 
-    # Two-tier model routing. gemma2-9b-it is fast and cheap, so it handles the
-    # high-volume structured work; llama-3.3-70b-versatile has the larger
-    # context and better reasoning, so it handles judgement calls.
-    groq_model_fast: str = "gemma2-9b-it"
+    # Two-tier model routing. The fast model handles the high-volume structured
+    # work; llama-3.3-70b-versatile has the larger context and better reasoning,
+    # so it handles judgement calls.
+    #
+    # The assignment specifies gemma2-9b-it for the fast tier, but Groq
+    # decommissioned that model -- the API now returns
+    # `model_decommissioned` for it. llama-3.1-8b-instant is Groq's documented
+    # successor and the same class of model (small, fast, instruction-tuned),
+    # so it takes the fast tier. Set GROQ_MODEL_FAST to override.
+    groq_model_fast: str = "llama-3.1-8b-instant"
     groq_model_heavy: str = "llama-3.3-70b-versatile"
 
-    database_url: str = "postgresql+psycopg://aivoa:aivoa@localhost:5432/aivoa_qms"
+    # Used when a configured model is retired mid-flight. See services/llm.py.
+    groq_model_fallback: str = "llama-3.1-8b-instant"
+
+    database_url: str = "postgresql+psycopg://aivoa:aivoa@localhost:5433/aivoa_qms"
+
+    # The manufacturing site running this QMS. Complaint letters are addressed
+    # TO us, so a language model reliably mistakes our own name for the
+    # complainant's. We can never be our own customer -- that invariant is
+    # enforced in services/normalize.py rather than left to the prompt.
+    site_organisation: str = "AIVOA Pharmaceuticals Limited"
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_upload_mb: int = 10

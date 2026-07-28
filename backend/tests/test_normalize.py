@@ -10,6 +10,7 @@ import pytest
 
 from app.domain import ComplaintType, Severity
 from app.services.normalize import (
+    _is_own_organisation,
     clean_str,
     coerce_enum,
     normalize_form,
@@ -120,3 +121,41 @@ class TestNormalizeForm:
         form, warnings = normalize_form({"complaint_date": "2099-01-01"})
         assert form["complaint_date"] is None
         assert any("future" in w for w in warnings)
+
+    def test_our_own_name_is_never_accepted_as_the_customer(self):
+        # Complaint letters are addressed to the manufacturer, so the model
+        # regularly returns the addressee. The site cannot be its own
+        # complainant, so the value is cleared for the reviewer to supply.
+        form, warnings = normalize_form(
+            {"customer_name": "AIVOA Pharmaceuticals Limited"}
+        )
+        assert form["customer_name"] is None
+        assert any("addressed to us" in w for w in warnings)
+
+    def test_a_genuine_customer_is_not_cleared(self):
+        form, warnings = normalize_form({"customer_name": "Vertex Biosciences SA"})
+        assert form["customer_name"] == "Vertex Biosciences SA"
+        assert warnings == []
+
+
+class TestOwnOrganisationGuard:
+    @pytest.mark.parametrize(
+        "name", ["AIVOA Pharmaceuticals Limited", "AIVOA Pharmaceuticals Ltd", "Aivoa Pharma"]
+    )
+    def test_matches_our_own_name_through_legal_suffix_variation(self, name):
+        assert _is_own_organisation(name) is True
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Vertex Biosciences SA",
+            "Meridian Healthcare Retail Chain",
+            "Baltic Formulations OU",
+            "Nordwind Pharma GmbH",
+            # The shared words here are all legal suffixes and industry noise;
+            # stripping them is what stops this matching.
+            "Zenith Healthcare Distributors Pvt Ltd",
+        ],
+    )
+    def test_does_not_over_match_unrelated_companies(self, name):
+        assert _is_own_organisation(name) is False

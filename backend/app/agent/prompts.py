@@ -21,8 +21,52 @@ from app.domain import (
 )
 
 
-def _bullets(values: list[str]) -> str:
-    return "\n".join(f'  - "{v}"' for v in values)
+def _bullets(values: list[str], notes: dict[str, str] | None = None) -> str:
+    notes = notes or {}
+    return "\n".join(
+        f'  - "{v}"' + (f" -- {notes[v]}" if v in notes else "") for v in values
+    )
+
+
+# Several complaint types are neighbours and get confused without a boundary.
+# Glass fragments in an oral solution are Particulate Matter, not a tablet
+# Physical Defect -- and the two route to completely different investigations
+# (container integrity and line inspection vs compression and tooling).
+COMPLAINT_TYPE_NOTES = {
+    ComplaintType.FOREIGN_MATTER.value: (
+        "extraneous material in or on a SOLID product: specks, fibres, hair, "
+        "metal, insects, black particles on or in tablets, capsules or powder. "
+        "Do NOT use this for anything found in a liquid -- if the product is an "
+        "injection, solution, syrup or suspension, use Particulate Matter"
+    ),
+    ComplaintType.PARTICULATE.value: (
+        "visible particles suspended or settled in a LIQUID: injections, "
+        "solutions, syrups, suspensions. Glass fragments, flakes, fibres or "
+        "cloudiness in a liquid product belong here"
+    ),
+    ComplaintType.PHYSICAL_DEFECT.value: (
+        "the solid dosage form itself is damaged: chipped, capped, cracked, "
+        "broken or crumbling tablets. Use only when no foreign material is "
+        "involved"
+    ),
+    ComplaintType.CONTAINER_CLOSURE.value: (
+        "the container or seal has failed: leakage, broken seal, loose cap, "
+        "compromised sterile barrier"
+    ),
+    ComplaintType.PACKAGING.value: (
+        "secondary packaging defects: blister seal, carton, shipper. Not the "
+        "primary container's integrity"
+    ),
+    ComplaintType.APPEARANCE.value: (
+        "the product's own colour or appearance has shifted, with no foreign "
+        "material and no particles present"
+    ),
+    ComplaintType.ADVERSE_EVENT.value: (
+        "use ONLY when the complaint is primarily about harm to a patient with "
+        "no identified product defect. If a defect caused the harm, classify "
+        "the defect and let the risk assessment capture the patient exposure"
+    ),
+}
 
 
 ROLE = (
@@ -70,8 +114,9 @@ product_category (API = raw active ingredient sold to another manufacturer,
 FDF = finished product such as tablets, capsules, injections, syrups):
 {_bullets(ProductCategory.values())}
 
-complaint_type:
-{_bullets(ComplaintType.values())}
+complaint_type -- pick the category that describes the DEFECT, using these
+boundaries where two categories look similar:
+{_bullets(ComplaintType.values(), COMPLAINT_TYPE_NOTES)}
 
 initial_severity -- classify the defect, not the customer's tone:
   - "Critical": may cause death or serious harm, or is a confirmed sterility,
@@ -90,23 +135,38 @@ priority:
 RULES
 1. Extract only what the document states. If a field is absent, use null. Do not
    infer a customer name from an email domain, and do not invent a batch number.
-2. Dates must be ISO "YYYY-MM-DD". Numeric dates in these documents are
+2. "customer_name" is the complaining ORGANISATION -- the company, hospital,
+   pharmacy chain, distributor or institution that holds the commercial
+   relationship. Three traps, in order of importance:
+   (a) The document is addressed TO US, the manufacturer. NEVER use the
+       addressee or recipient as the customer. We are the party being complained
+       about. The customer is the SENDER -- read the letterhead at the top, the
+       "From:" header, or the signature block at the bottom.
+   (b) It is the organisation, not the individual who signed. If a person writes
+       "on behalf of Meridian Healthcare Retail Chain", the customer is Meridian
+       Healthcare Retail Chain.
+   (c) Fall back to an individual's name only when no organisation is
+       identifiable anywhere in the document.
+3. Dates must be ISO "YYYY-MM-DD". Numeric dates in these documents are
    DAY-first (03/06/2026 is 3 June 2026). If only a month and year are given,
    use the first day of that month.
-3. "complaint_date" is the date the customer raised the complaint (email sent
-   date, letter date, or a stated "date of complaint") -- NOT the manufacturing
-   or expiry date, and not today's date unless the document says so.
-4. "quantity_affected" is a bare number; put its unit in "quantity_uom"
+4. "complaint_date" is the date the complaint was RAISED WITH US -- the email's
+   Date header, the letter date, or an explicitly stated "date of complaint".
+   It is NOT the date the defect was first observed, which is usually earlier,
+   and it is NOT the manufacturing or expiry date. If the document is an email
+   dated 24 July describing something noticed on 22 July, the complaint date is
+   24 July.
+5. "quantity_affected" is a bare number; put its unit in "quantity_uom"
    (kg, g, L, tablets, vials, bottles, containers, drums).
-5. "description" is a factual 2-4 sentence summary of the defect in your own
+6. "description" is a factual 2-4 sentence summary of the defect in your own
    words: what was observed, where, when, and on what quantity. No speculation
    about cause.
-6. "initial_severity" and "priority" are your assessment even when the document
+7. "initial_severity" and "priority" are your assessment even when the document
    does not state them -- but only if the defect is clear enough to classify.
-7. "confidence" is your per-field certainty: 1.0 when the value is quoted
+8. "confidence" is your per-field certainty: 1.0 when the value is quoted
    verbatim, ~0.6 when you normalised or interpreted it, below 0.5 when you are
    unsure. Include an entry for every non-null field.
-8. "evidence" maps each non-null field to the exact substring of the document it
+9. "evidence" maps each non-null field to the exact substring of the document it
    came from, so a reviewer can verify it. Quote, do not paraphrase.
 """
 

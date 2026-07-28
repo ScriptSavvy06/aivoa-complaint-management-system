@@ -16,6 +16,7 @@ from datetime import date, datetime
 from dateutil import parser as date_parser
 from rapidfuzz import fuzz, process
 
+from app.config import settings
 from app.domain import (
     ComplaintSource,
     ComplaintType,
@@ -122,13 +123,51 @@ def coerce_enum(value: object, enum_cls: type[StrEnum], threshold: int = 78) -> 
     return None
 
 
+def _is_own_organisation(name: str) -> bool:
+    """True when a name refers to the site running this QMS.
+
+    Compared on the distinctive words only: legal suffixes (Limited, GmbH, Pvt,
+    Ltd) are shared by half the pharmaceutical industry, so leaving them in
+    makes every company look like a partial match for every other.
+    """
+    site = clean_str(settings.site_organisation)
+    if not site:
+        return False
+
+    noise = {"limited", "ltd", "llc", "inc", "plc", "pvt", "private", "gmbh",
+             "sa", "ag", "bv", "nv", "oy", "ou", "as", "co", "company",
+             "pharmaceuticals", "pharma", "laboratories", "labs", "healthcare"}
+
+    def core(value: str) -> str:
+        words = re.findall(r"[a-z0-9]+", value.lower())
+        distinctive = [w for w in words if w not in noise]
+        return " ".join(distinctive or words)
+
+    site_core, name_core = core(site), core(name)
+    if not site_core or not name_core:
+        return False
+    return fuzz.token_set_ratio(site_core, name_core) >= 90
+
+
 def normalize_form(raw: dict) -> tuple[dict, list[str]]:
     """Normalise a raw extraction dict. Returns (clean_fields, warnings)."""
     warnings: list[str] = []
     out: dict = {}
 
     out["complaint_source"] = coerce_enum(raw.get("complaint_source"), ComplaintSource)
+
+    # A complaint letter is addressed to the manufacturer, so the model
+    # regularly returns the addressee -- us -- as the complainant. Prompting
+    # against it is unreliable; the invariant is not. Blank it and let the
+    # completeness check pull the reviewer's attention to the field.
     out["customer_name"] = clean_str(raw.get("customer_name"))
+    if out["customer_name"] and _is_own_organisation(out["customer_name"]):
+        warnings.append(
+            f"Extracted customer name '{out['customer_name']}' matches this site "
+            "and was cleared -- the complaint is addressed to us, not from us. "
+            "Please enter the complaining organisation."
+        )
+        out["customer_name"] = None
 
     out["product_name"] = clean_str(raw.get("product_name"))
     out["product_category"] = coerce_enum(raw.get("product_category"), ProductCategory)

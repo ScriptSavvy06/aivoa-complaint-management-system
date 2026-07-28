@@ -38,9 +38,32 @@ Every item below is a requirement of the brief.
 | Frontend | React 18 + **Redux Toolkit** (Vite) |
 | Backend | Python + **FastAPI** |
 | AI agent framework | **LangGraph** |
-| LLMs | **Groq** — `gemma2-9b-it` (extraction, completeness, summary) and `llama-3.3-70b-versatile` (risk, root cause, CAPA, copilot) |
+| LLMs | **Groq** — `llama-3.1-8b-instant` (extraction, completeness, summary) and `llama-3.3-70b-versatile` (risk, root cause, CAPA, copilot) |
 | Database | **PostgreSQL** via SQLAlchemy (MySQL supported by swapping the URL) |
 | Font | **Google Inter** |
+
+### A note on `gemma2-9b-it`
+
+The brief specifies `gemma2-9b-it` for the fast tier. **Groq has decommissioned
+that model** — the API now returns:
+
+```
+400 model_decommissioned: The model `gemma2-9b-it` has been decommissioned
+and is no longer supported.
+```
+
+The fast tier therefore runs on **`llama-3.1-8b-instant`**, Groq's documented
+successor and the same class of model: small, fast, instruction-tuned. The heavy
+tier is `llama-3.3-70b-versatile` exactly as the brief specifies.
+
+Rather than just editing a string, `services/llm.py` treats provider
+retirement as a runtime condition. A `model_decommissioned` response is caught,
+the dead model is recorded so the discovery is paid for once per process, the
+call is retried on `GROQ_MODEL_FALLBACK`, and the substitution is logged at
+`ERROR` so an operator knows the configuration needs updating. The reviewer's
+intake completes either way.
+
+Set `GROQ_MODEL_FAST=gemma2-9b-it` in `.env` if Groq ever reinstates it.
 
 ---
 
@@ -116,7 +139,7 @@ the recurrence and takes it into account.
 1. **Ingest** — drag & drop a PDF, DOCX, TXT or EML (≤10 MB), or paste the
    complaint text directly. Text is extracted and returned immediately, before
    any LLM call, so the reviewer gets fast confirmation that the file was read.
-2. **Extract** — `gemma2-9b-it` pulls the form fields out of the document under
+2. **Extract** — `llama-3.1-8b-instant` pulls the form fields out of the document under
    a strict JSON contract, with a per-field confidence score and a verbatim
    quote of the source text it used.
 3. **Validate** — dates are parsed day-first, quantities split into number and
@@ -137,7 +160,7 @@ All six suggested bonus features are implemented, plus three more.
 
 | Feature | How it works |
 | --- | --- |
-| **AI field extraction** | `gemma2-9b-it` under a strict JSON contract with per-field confidence and source evidence |
+| **AI field extraction** | 8B model under a strict JSON contract with per-field confidence and source evidence |
 | **Complaint Completeness Checker** | Deterministic check against 21 CFR 211.198(b) mandatory fields, plus an LLM judgement on whether the narrative is investigable |
 | **Duplicate Complaint Detection** | Deterministic weighted scoring over batch, product, customer, defect type, narrative similarity and recency — no LLM |
 | **AI Risk Classification** | ICH Q9 framing: level, 0–100 score, severity of harm, probability, detectability, patient safety and GMP impact |
@@ -193,7 +216,7 @@ in the reducer *and* again server-side in the `normalize` node.
 
 ```
                         ┌──────────────┐
-      START ───────────▶│   extract    │  gemma2-9b-it
+      START ───────────▶│   extract    │  llama-3.1-8b-instant
                         └──────┬───────┘
                                │  nothing extractable → END
                         ┌──────▼───────┐
@@ -211,7 +234,7 @@ in the reducer *and* again server-side in the `normalize` node.
                         │   rca_capa   │  llama-3.3-70b · sees the risk verdict
                         └──────┬───────┘
                         ┌──────▼───────┐
-                        │  summarize   │  gemma2-9b-it
+                        │  summarize   │  llama-3.1-8b-instant
                         └──────┬───────┘
                               END
 ```
@@ -270,9 +293,21 @@ while a field required by 21 CFR 211.198 is blank. Likewise, when the risk score
 and risk level contradict each other, the band wins, because the label is what a
 human acts on.
 
-**Model routing.** `gemma2-9b-it` handles the high-volume structured work;
+**Model routing.** The 8B model handles the high-volume structured work;
 `llama-3.3-70b-versatile` is reserved for judgement calls and the copilot.
-Running the 70B for field extraction would be slower and no more accurate.
+Running the 70B for field extraction would be slower and no more accurate. A
+full run takes ~16 s, and the response records which model produced each step.
+
+**Business invariants belong in code, not in prompts.** A complaint letter is
+addressed *to* the manufacturer, so the 8B model reliably returned our own name
+as the complainant on formal letters. Three rounds of prompt wording did not fix
+it — the addressee is genuinely the most prominent organisation on the page. The
+site can never be its own customer, so `normalize.py` enforces that: a name
+matching the configured `site_organisation` is cleared, the reviewer is told
+exactly why, and the completeness check pulls their attention to the empty
+field. Legal suffixes and industry words (Ltd, GmbH, Pharma, Healthcare) are
+stripped before comparison, or every company in the industry partially matches
+every other.
 
 **Provenance is a first-class field.** The extractor returns a verbatim quote
 for every value it fills. That quote is the `title` on the AI badge, so a
@@ -330,12 +365,13 @@ cd backend
 .venv/Scripts/python.exe -m pytest tests -q
 ```
 
-41 tests covering the parts where a plausible model output would otherwise
+51 tests covering the parts where a plausible model output would otherwise
 become a wrong value in a regulated record:
 
 - `test_normalize.py` — day-first date parsing, quantity splitting, vocabulary
-  coercion, and the rule that an out-of-vocabulary value is dropped rather than
-  forced onto the nearest real category.
+  coercion, the rule that an out-of-vocabulary value is dropped rather than
+  forced onto the nearest real category, and the own-organisation guard
+  (including that it does not over-match unrelated companies).
 - `test_llm_json.py` — the JSON extractor, against the exact shapes small
   instruct models emit: code fences, surrounding prose, nested objects, braces
   inside strings, escaped quotes.

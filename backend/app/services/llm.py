@@ -32,13 +32,37 @@ Tier = Literal["fast", "heavy"]
 
 _clients: dict[tuple[str, float, bool], ChatGroq] = {}
 
+# Models the API has told us are gone. Hosted models get retired on the
+# provider's schedule, not ours -- gemma2-9b-it, which this assignment names,
+# was decommissioned between the brief being written and this being built.
+# Recording the retirement here means we pay for that discovery once per
+# process rather than on every subsequent call.
+_retired: set[str] = set()
+
+_RETIREMENT_MARKERS = (
+    "decommissioned",
+    "model_not_found",
+    "does not exist",
+    "has been deprecated",
+)
+
 
 class LLMUnavailable(RuntimeError):
     """Raised when Groq cannot be reached or no API key is configured."""
 
 
 def model_for(tier: Tier) -> str:
-    return settings.groq_model_heavy if tier == "heavy" else settings.groq_model_fast
+    configured = (
+        settings.groq_model_heavy if tier == "heavy" else settings.groq_model_fast
+    )
+    if configured in _retired:
+        return settings.groq_model_fallback
+    return configured
+
+
+def _is_retirement(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return any(marker in message for marker in _RETIREMENT_MARKERS)
 
 
 def _client(model: str, temperature: float, json_mode: bool) -> ChatGroq:
@@ -81,11 +105,25 @@ def chat(
     except LLMUnavailable:
         raise
     except Exception as exc:  # noqa: BLE001 -- surfaced to the UI as an error event
+        if _is_retirement(exc) and model != settings.groq_model_fallback:
+            # The configured model has been retired by the provider. Fall back
+            # rather than failing the reviewer's intake, and log it loudly so
+            # the operator knows the configuration needs updating.
+            logger.error(
+                "Model %s has been retired by Groq; falling back to %s. "
+                "Update GROQ_MODEL_FAST / GROQ_MODEL_HEAVY in your .env.",
+                model,
+                settings.groq_model_fallback,
+            )
+            _retired.add(model)
+            return chat(system, user, tier, temperature, json_mode)
+
         if json_mode:
             # Some models reject response_format outright; retry without it and
             # rely on prompt discipline plus the extractor below.
             logger.warning("json_mode rejected by %s (%s); retrying plain", model, exc)
             return chat(system, user, tier, temperature, json_mode=False)
+
         raise LLMUnavailable(f"Groq call to {model} failed: {exc}") from exc
 
     latency = int((time.perf_counter() - started) * 1000)

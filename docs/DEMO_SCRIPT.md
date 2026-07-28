@@ -11,8 +11,12 @@ cd backend  && uvicorn app.main:app --reload --port 8000
 cd frontend && npm run dev
 ```
 
-Confirm the header shows **Groq · gemma2-9b-it** in green. If it shows
+Confirm the header shows **Groq · llama-3.1-8b-instant** in green. If it shows
 "GROQ_API_KEY not set", the AI calls will fail on camera.
+
+Have an answer ready for "why not gemma2-9b-it, which we specified?" — Groq
+decommissioned it. Raise it yourself rather than waiting to be asked; the
+handling is in `services/llm.py` and it reads as diligence, not deviation.
 
 Reset to a clean state before each take:
 
@@ -233,7 +237,7 @@ edges.
 > "No DELETE endpoint — a complaint file is a regulated record. And the AI's
 > contribution is audited separately from mine."
 
-`pytest tests -q` → 41 passing.
+`pytest tests -q` → 51 passing.
 
 > "These cover the places where a plausible model output becomes a wrong value in
 > a regulated record. The vocabulary test actually caught a real bug — the fuzzy
@@ -265,6 +269,23 @@ cheaper and faster, and it runs on every intake.
 Extraction is high-volume and mechanical — `gemma2-9b-it` is fast and accurate
 enough. Risk, root cause and CAPA are judgement calls needing a bigger context
 window, so those go to `llama-3.3-70b-versatile`.
+
+**The brief said gemma2-9b-it. Why aren't you using it?**
+Groq decommissioned it — the API returns `model_decommissioned`. The fast tier
+runs `llama-3.1-8b-instant`, Groq's documented successor and the same class of
+model. `services/llm.py` catches the retirement at runtime, records the dead
+model, retries on a fallback and logs it at ERROR, so an intake still completes
+if a model is retired while the app is running.
+
+**Where did the 8B model actually fail, and what did you do?**
+Three places. It took the contact person as the customer, and the observation
+date as the complaint date — both fixed by tightening the prompt contract. The
+third it would not learn: on formal letters it returned *our own* company as the
+complainant, because the addressee is the most prominent organisation on the
+page. The site can never be its own customer, so that one is enforced in
+`normalize.py` instead — the value is cleared, the reviewer is told why, and the
+completeness check flags the empty field. Knowing which failures to fix with a
+prompt and which to fix with code is the actual lesson there.
 
 **What happens when the model hallucinates a complaint type?**
 `coerce_enum` fuzzy-matches it against the controlled vocabulary. Below the

@@ -45,17 +45,18 @@ COMPLAINT_TYPE_NOTES = {
         "cloudiness in a liquid product belong here"
     ),
     ComplaintType.PHYSICAL_DEFECT.value: (
-        "the solid dosage form itself is damaged: chipped, capped, cracked, "
-        "broken or crumbling tablets. Use only when no foreign material is "
-        "involved"
+        "the TABLET OR CAPSULE ITSELF is damaged: chipped, capped, cracked, "
+        "broken, crumbling, sticking. If the dosage units are intact and it is "
+        "the pack that failed, this is a Packaging Defect instead"
     ),
     ComplaintType.CONTAINER_CLOSURE.value: (
-        "the container or seal has failed: leakage, broken seal, loose cap, "
-        "compromised sterile barrier"
+        "the container holding a LIQUID or STERILE product has failed: leakage, "
+        "broken vial seal, loose cap, compromised sterile barrier"
     ),
     ComplaintType.PACKAGING.value: (
-        "secondary packaging defects: blister seal, carton, shipper. Not the "
-        "primary container's integrity"
+        "the pack has failed but the product is intact: blister foil separation "
+        "or unsealed pockets, tablets loose in the blister, carton damage, "
+        "missing leaflet, shipper failure"
     ),
     ComplaintType.APPEARANCE.value: (
         "the product's own colour or appearance has shifted, with no foreign "

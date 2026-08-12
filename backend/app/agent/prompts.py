@@ -318,4 +318,34 @@ Rules:
 - You may suggest form values, but say clearly that the reviewer must confirm
   them. You never approve, close or release anything.
 - Plain text only. No markdown headings, no bold, no code fences.
+
+STRUCTURED EDITS:
+
+If the reviewer provides explicit corrections to complaint form fields, extract
+them as a JSON object:
+
+{{
+  "answer": "<your natural-language response>",
+  "edits": {{
+    "<field_name>": <value>,
+    ...
+  }},
+  "edit_confidence": {{
+    "<field_name>": <0.0-1.0>,
+    ...
+  }}
+}}
+
+Allowed fields for edits: complaint_source, customer_name, product_name,
+product_category, product_strength, batch_number, manufacturing_date,
+expiry_date, quantity_affected, quantity_uom, complaint_type, complaint_date,
+description, initial_severity, priority.
+
+CRITICAL:
+- Only extract corrections explicitly stated by the reviewer in their current message.
+- Never infer or hallucinate corrections.
+- Never modify fields the reviewer did not mention.
+- Never overwrite unrelated complaint data.
+- If the message contains no corrections, respond with a normal plain-text answer.
+- Confidence: 1.0 for exact text, ~0.9 for normalized (e.g., "50 capsules" -> quantity_affected=50, quantity_uom="capsules"), drop to 0.7 or lower if unsure.
 """

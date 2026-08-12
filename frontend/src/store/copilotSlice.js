@@ -25,7 +25,8 @@ export const askCopilot = createAsyncThunk(
           content,
         })),
       });
-      return response.answer;
+      // Return the full response object, not just the answer
+      return response;
     } catch (error) {
       return rejectWithValue(error.message);
     }
@@ -51,7 +52,7 @@ const copilotSlice = createSlice({
       })
       .addCase(askCopilot.fulfilled, (state, action) => {
         state.sending = false;
-        state.messages.push({ role: 'assistant', content: action.payload });
+        state.messages.push({ role: 'assistant', content: action.payload.answer });
       })
       .addCase(askCopilot.rejected, (state, action) => {
         state.sending = false;

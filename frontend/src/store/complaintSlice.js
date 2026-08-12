@@ -140,6 +140,24 @@ const complaintSlice = createSlice({
         state.aiFilled[field] = confidence?.[field] ?? null;
       }
     },
+    /** Apply Copilot-assisted edits to the form. */
+    applyEdit(state, action) {
+      const { edits, confidence } = action.payload;
+      for (const [field, value] of Object.entries(edits || {})) {
+        if (!(field in state.form)) continue;
+        if (value === null || value === undefined) continue;
+        // Convert to string for form, except for numbers and dates
+        if (typeof value === 'number' || value instanceof Date) {
+          state.form[field] = value;
+        } else {
+          state.form[field] = String(value);
+        }
+        // Mark as touched (reviewed by human via copilot confirmation)
+        state.touched[field] = true;
+        // Clear AI-filled badge since this is now human-reviewed
+        delete state.aiFilled[field];
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -187,6 +205,6 @@ const complaintSlice = createSlice({
   },
 });
 
-export const { setField, setStatus, resetForm, applyExtraction } =
+export const { setField, setStatus, resetForm, applyExtraction, applyEdit } =
   complaintSlice.actions;
 export default complaintSlice.reducer;

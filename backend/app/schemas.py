@@ -146,6 +146,8 @@ class CopilotRequest(BaseModel):
 class CopilotResponse(BaseModel):
     answer: str
     model: str
+    edits: dict[str, Any] | None = None
+    edit_confidence: dict[str, float] | None = None
 
 
 # --------------------------------------------------------------------------

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { askCopilot } from '../store/copilotSlice';
+import { applyEdit } from '../store/complaintSlice';
+import { pushToast } from '../store/uiSlice';
 
 const SUGGESTIONS = [
   'Is this reportable to the regulator?',
@@ -27,7 +29,25 @@ export default function CopilotChat() {
   const send = (question) => {
     const text = (question ?? draft).trim();
     if (!text || sending) return;
-    dispatch(askCopilot(text));
+    dispatch(askCopilot(text)).then((action) => {
+      // Action is fulfilled when the thunk completes
+      if (action.payload && action.payload.edits) {
+        const { edits, edit_confidence } = action.payload;
+        dispatch(
+          applyEdit({
+            edits,
+            confidence: edit_confidence,
+          }),
+        );
+        const editedFields = Object.keys(edits).join(', ');
+        dispatch(
+          pushToast({
+            kind: 'info',
+            message: `Updated: ${editedFields}`,
+          }),
+        );
+      }
+    });
     setDraft('');
   };
 

@@ -13,7 +13,8 @@ from app.agent.prompts import copilot_prompt
 from app.database import get_db
 from app.models import ChatMessage, Complaint
 from app.schemas import CopilotRequest, CopilotResponse
-from app.services.llm import LLMUnavailable, chat
+from app.services.llm import LLMUnavailable, chat, extract_json_object
+from app.services.copilot_edit import validate_and_normalize_edits
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/copilot", tags=["copilot"])
@@ -125,12 +126,33 @@ def ask(request: CopilotRequest, db: Session = Depends(get_db)) -> CopilotRespon
     except LLMUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+    # Try to extract structured edits from the response
+    edits = None
+    edit_confidence = None
+    answer_text = answer
+
+    # First, try to parse as JSON (if the model returned structured format)
+    parsed = extract_json_object(answer)
+    if parsed and isinstance(parsed, dict) and "edits" in parsed:
+        # Model returned structured format
+        answer_text = parsed.get("answer", answer).strip()
+        raw_edits = parsed.get("edits")
+        if raw_edits:
+            result = validate_and_normalize_edits(raw_edits)
+            if result:
+                edits, edit_confidence = result
+
     if complaint is not None:
         db.add(ChatMessage(complaint_id=complaint.id, role="user", content=request.question))
-        db.add(ChatMessage(complaint_id=complaint.id, role="assistant", content=answer))
+        db.add(ChatMessage(complaint_id=complaint.id, role="assistant", content=answer_text))
         db.commit()
 
-    return CopilotResponse(answer=answer, model=model)
+    return CopilotResponse(
+        answer=answer_text,
+        model=model,
+        edits=edits,
+        edit_confidence=edit_confidence,
+    )
 
 
 @router.get("/history/{complaint_id}")
